@@ -506,11 +506,32 @@ export function RemotesDetailsPage() {
     // --- Queries ---
 
     const disksQuery = useQuery({
-        queryKey: ['core', 'disks'],
-        queryFn: () => rclone('/core/disks'),
+        queryKey: ['core', 'available-disks'],
+        queryFn: async ({ signal }) => {
+            const response = await rclone('/core/disks', { signal })
+            const candidates = (response.disks ?? []).filter(Boolean)
+            const checks = await Promise.allSettled(
+                candidates.map(async (disk) => {
+                    const { item } = await rclone('/operations/stat', {
+                        body: { fs: disk.replace(/\/?$/, '/'), remote: '' },
+                        signal,
+                    })
+                    return item?.IsDir === true
+                })
+            )
+
+            return candidates.filter((_, index) => {
+                const check = checks[index]
+                return check.status === 'fulfilled' && check.value
+            })
+        },
+        refetchOnMount: 'always',
     })
 
-    const disks = useMemo(() => disksQuery.data?.disks ?? [], [disksQuery.data])
+    const disks = useMemo(
+        () => (disksQuery.isFetchedAfterMount && disksQuery.isSuccess ? disksQuery.data : []),
+        [disksQuery.data, disksQuery.isFetchedAfterMount, disksQuery.isSuccess]
+    )
 
     const remotesListQuery = useQuery({
         queryKey: ['remotes', 'list'],
