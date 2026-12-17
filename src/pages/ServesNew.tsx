@@ -33,6 +33,7 @@ export function ServesNewPage() {
     const [remoteName, setRemoteName] = useState('')
     const [sourceSubpath, setSourceSubpath] = useState('')
     const [serveType, setServeType] = useState('')
+    const [editedAddr, setEditedAddr] = useState<string>()
 
     const [editedServe, setEditedServe] = useState<Record<string, unknown>>({})
     const [editedVfs, setEditedVfs] = useState<Record<string, unknown>>({})
@@ -168,12 +169,24 @@ export function ServesNewPage() {
         serveTypesQuery.isPending
     const hasDependencyErrors = failedQueries.length > 0
 
-    const serveOptions = serveType ? (optionsInfoQuery.data?.[serveType] ?? []) : []
+    const protocolOptions = serveType ? (optionsInfoQuery.data?.[serveType] ?? []) : []
+    const addrOption = protocolOptions.find((option) => option.Name === 'addr')
+    const serveOptions = protocolOptions.filter((option) => option.Name !== 'addr')
     const vfsOptions = optionsInfoQuery.data?.vfs ?? []
     const filterOptions = optionsInfoQuery.data?.filter ?? []
     const configOptions = optionsInfoQuery.data?.main ?? []
 
     const serveInitialValues = serveType ? toRecord(optionsGetQuery.data?.[serveType]) : {}
+    const currentAddr = addrOption?.FieldName?.split('.').reduce<unknown>(
+        (value, field) => toRecord(value)[field],
+        serveInitialValues
+    )
+    const listenAddress =
+        editedAddr ??
+        normalizeText(
+            serveInitialValues.addr ?? currentAddr ?? addrOption?.ValueStr ?? addrOption?.Default
+        )
+    const serveAddr = listenAddress.trim()
     const vfsInitialValues = toRecord(optionsGetQuery.data?.vfs)
     const filterInitialValues = toRecord(optionsGetQuery.data?.filter)
     const configInitialValues = toRecord(optionsGetQuery.data?.main)
@@ -196,17 +209,10 @@ export function ServesNewPage() {
         }
     }, [optionsGetQuery, optionsInfoQuery, remotesQuery, serveTypesQuery])
 
-    const resolvedServeValues = useMemo(
-        () => ({ ...serveInitialValues, ...editedServe }),
-        [editedServe, serveInitialValues]
-    )
-
     const serveMutation = useMutation({
         mutationFn: async () => {
             const normalizedRemoteName = remoteName.trim()
             const normalizedServeType = serveType.trim()
-            const serveAddr = normalizeText(resolvedServeValues.addr).trim()
-
             if (!normalizedRemoteName || !normalizedServeType || !serveAddr) {
                 throw new Error(t('servesNew.requiredFields'))
             }
@@ -218,21 +224,11 @@ export function ServesNewPage() {
                 _filter?: Record<string, unknown>
                 _config?: Record<string, unknown>
             } & Record<string, unknown> = {
+                ...editedServe,
+                ...editedVfs,
                 type: normalizedServeType,
                 fs: composeFs(normalizedRemoteName, sourceSubpath),
                 addr: serveAddr,
-            }
-
-            const serveExtraOptions = Object.fromEntries(
-                Object.entries(editedServe).filter(([key]) => key !== 'addr')
-            )
-
-            for (const [key, value] of Object.entries(serveExtraOptions)) {
-                body[key] = value
-            }
-
-            for (const [key, value] of Object.entries(editedVfs)) {
-                body[key] = value
             }
 
             if (Object.keys(editedFilter).length > 0) {
@@ -273,6 +269,7 @@ export function ServesNewPage() {
         setRemoteName('')
         setSourceSubpath('')
         setServeType(serveTypes[0] ?? '')
+        setEditedAddr(undefined)
 
         setEditedServe({})
         setEditedVfs({})
@@ -295,6 +292,7 @@ export function ServesNewPage() {
         remotes.length === 0 ||
         remoteName.trim().length === 0 ||
         serveType.trim().length === 0 ||
+        !serveAddr ||
         serveMutation.isPending
 
     const fsPreview = remoteName.trim() ? composeFs(remoteName.trim(), sourceSubpath) : ''
@@ -494,6 +492,31 @@ export function ServesNewPage() {
                                                 </FieldDescription>
                                             ) : null}
                                         </Field>
+                                        {serveType && (
+                                            <Field>
+                                                <FieldLabel htmlFor="serve-listen-address">
+                                                    {t('servesNew.listenAddress')}
+                                                </FieldLabel>
+                                                <Input
+                                                    id="serve-listen-address"
+                                                    value={listenAddress}
+                                                    onChange={(event) =>
+                                                        setEditedAddr(event.target.value)
+                                                    }
+                                                    placeholder="127.0.0.1:8080"
+                                                    required
+                                                    autoComplete="off"
+                                                    autoCapitalize="off"
+                                                    autoCorrect="off"
+                                                    spellCheck={false}
+                                                />
+                                                {!serveAddr && (
+                                                    <FieldDescription className="text-destructive">
+                                                        {t('servesNew.listenAddressRequired')}
+                                                    </FieldDescription>
+                                                )}
+                                            </Field>
+                                        )}
                                     </FieldGroup>
                                 </CardContent>
                             </Card>
