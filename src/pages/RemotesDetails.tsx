@@ -78,6 +78,7 @@ import { useT } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/ui'
 import rclone, { rcloneAsync } from '@/rclone/client'
+import { listRemote } from '@/rclone/list'
 import { fetchLocalUsage, fetchRemotesList, fetchRemoteUsage } from '@/rclone/usage'
 
 const IMAGE_EXTS = new Set([
@@ -528,11 +529,7 @@ export function RemotesDetailsPage() {
     const listQuery = useQuery({
         queryKey: ['remote-browse', currentFs, currentPath] as const,
         queryFn: async ({ queryKey: [, qFs, qPath], signal }) => {
-            const response = await rclone('/operations/list', {
-                body: { fs: qFs, remote: qPath, opt: { noMimeType: true } },
-                signal,
-            })
-            const rawList = response.list ?? []
+            const rawList = await listRemote(qFs, qPath, signal)
             return rawList.map((item, index): ListItem => {
                 const name = String(item.Name ?? '')
                 const path = String(item.Path ?? name)

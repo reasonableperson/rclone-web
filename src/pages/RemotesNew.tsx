@@ -168,7 +168,10 @@ export function RemotesNewPage() {
     }, [config, createRemoteMutation, remoteName, selectedType])
 
     const canCreate =
-        remoteName.trim().length > 0 && Boolean(selectedType) && !createRemoteMutation.isPending
+        remoteName.trim().length > 0 &&
+        Boolean(selectedType) &&
+        (selectedType !== 'combine' || Boolean(String(config.upstreams ?? '').trim())) &&
+        !createRemoteMutation.isPending
 
     return (
         <PageWrapper>
@@ -275,6 +278,11 @@ export function RemotesNewPage() {
                                     <OptionField
                                         key={option.Name}
                                         option={option}
+                                        combineRemoteName={
+                                            selectedType === 'combine'
+                                                ? (remoteName ?? '')
+                                                : undefined
+                                        }
                                         value={config[option.Name] ?? option.DefaultStr}
                                         onChange={(value) =>
                                             setConfig((previous) => ({

@@ -208,6 +208,11 @@ export function RemotesEditPage() {
                                     <OptionField
                                         key={option.Name}
                                         option={option}
+                                        combineRemoteName={
+                                            remoteType === 'combine'
+                                                ? (remoteName ?? '')
+                                                : undefined
+                                        }
                                         value={config[option.Name] ?? option.DefaultStr}
                                         onChange={(value) =>
                                             setConfig((previous) => ({
@@ -277,7 +282,11 @@ export function RemotesEditPage() {
                                 <Button
                                     type="button"
                                     onClick={handleSave}
-                                    disabled={updateRemoteMutation.isPending}
+                                    disabled={
+                                        updateRemoteMutation.isPending ||
+                                        (remoteType === 'combine' &&
+                                            !String(config.upstreams ?? '').trim())
+                                    }
                                 >
                                     {updateRemoteMutation.isPending
                                         ? t('common.saving')

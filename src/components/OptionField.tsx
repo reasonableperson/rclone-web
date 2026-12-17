@@ -1,4 +1,5 @@
 import { useId, useMemo } from 'react'
+import { CombineUpstreamsField } from '@/components/CombineUpstreamsField'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
     Field,
@@ -77,11 +78,13 @@ export function OptionField({
     value,
     onChange,
     showExamples = true,
+    combineRemoteName,
 }: {
     option: OptionFieldOption
     value: unknown
     onChange: (value: unknown) => void
     showExamples?: boolean
+    combineRemoteName?: string
 }) {
     const fieldId = useId()
     const { listId, helpTitle, description, examples, hasExamples } = useMemo(() => {
@@ -99,6 +102,16 @@ export function OptionField({
 
     if ((option.Hide ?? 0) !== 0) {
         return null
+    }
+
+    if (option.Name === 'upstreams' && combineRemoteName !== undefined) {
+        return (
+            <CombineUpstreamsField
+                value={normalizeText(value)}
+                onChange={onChange}
+                remoteName={combineRemoteName}
+            />
+        )
     }
 
     if (option.Type === 'bool') {
