@@ -133,7 +133,7 @@ export function App() {
                     {/* biome-ignore lint/a11y/noStaticElementInteractions: logo shortcut to settings; settings remain reachable via normal navigation. TODO: promote to a real button. */}
                     <img
                         alt=""
-                        className="size-6 select-none"
+                        className="size-6 shrink-0 select-none"
                         src="/icon.svg"
                         draggable={false}
                         onPointerDown={startLongPress}
@@ -155,7 +155,7 @@ export function App() {
                             setIsSettingsDialogOpen(true)
                         }}
                     />
-                    <nav className="flex">
+                    <nav className="flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain whitespace-nowrap *:shrink-0">
                         <NavLink
                             end
                             to="/"
@@ -192,7 +192,7 @@ export function App() {
                             </NavLink>
                         ))}
                     </nav>
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
                         {latestVersion && (
                             <button
                                 type="button"
