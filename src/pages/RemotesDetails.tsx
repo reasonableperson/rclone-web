@@ -4,6 +4,7 @@ import {
     ArrowDownIcon,
     ArrowUpDownIcon,
     ArrowUpIcon,
+    ChevronDownIcon,
     CloudIcon,
     DownloadIcon,
     FileIcon,
@@ -493,6 +494,7 @@ export function RemotesDetailsPage() {
     const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
     const [sidebarSearch, setSidebarSearch] = useState('')
     const [sidebarCompact, setSidebarCompact] = useState(false)
+    const [mobileLocationsOpen, setMobileLocationsOpen] = useState(false)
     const [transferSources, setTransferSources] = useState<TransferSource[]>([])
     // The folder where Transfer was pressed. Items added later do not change it.
     const [transferOrigin, setTransferOrigin] = useState<{ fs: string; dir: string } | null>(null)
@@ -546,6 +548,7 @@ export function RemotesDetailsPage() {
         !!remoteName && (!remotesListQuery.isSuccess || remoteNames.includes(remoteName))
 
     const canBrowse = remoteExists || (isLocalMode && !!diskPath)
+    const showMobileLocations = mobileLocationsOpen || !canBrowse
 
     const listQuery = useQuery({
         queryKey: ['remote-browse', currentFs, currentPath] as const,
@@ -1117,7 +1120,7 @@ export function RemotesDetailsPage() {
     // --- Render ---
 
     return (
-        <section className="flex h-full min-h-0 w-full overflow-hidden">
+        <section className="flex h-full min-h-0 w-full flex-col overflow-hidden lg:flex-row">
             <input
                 ref={fileInputRef}
                 type="file"
@@ -1126,10 +1129,33 @@ export function RemotesDetailsPage() {
                 onChange={handleFileChange}
             />
 
+            {canBrowse && (
+                <div className="shrink-0 border-b px-3 py-1.5 lg:hidden">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="max-w-full"
+                        aria-label={t('remotesDetails.chooseLocationTitle')}
+                        aria-expanded={showMobileLocations}
+                        aria-controls="explorer-locations"
+                        onClick={() => setMobileLocationsOpen((open) => !open)}
+                    >
+                        {isLocalMode ? <HardDriveIcon /> : <CloudIcon />}
+                        <span className="truncate">
+                            {isLocalMode ? getDiskLabel(diskPath) : remoteName}
+                        </span>
+                        <ChevronDownIcon />
+                    </Button>
+                </div>
+            )}
+
             <aside
+                id="explorer-locations"
                 className={cn(
-                    'relative hidden shrink-0 flex-col border-r bg-background sm:flex',
-                    sidebarCompact ? 'w-48' : 'w-72'
+                    'relative min-h-0 flex-1 flex-col bg-background lg:flex lg:flex-none lg:border-r',
+                    showMobileLocations ? 'flex' : 'hidden',
+                    sidebarCompact ? 'lg:w-48' : 'lg:w-72'
                 )}
             >
                 <InputGroup className="h-10 shrink-0 rounded-none border-x-0 border-t-0 !ring-0 [&]:border-x-0 [&]:border-t-0">
@@ -1155,159 +1181,171 @@ export function RemotesDetailsPage() {
                     )}
                 </InputGroup>
 
-                <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-                    {filteredDisks.length > 0 && (
-                        <div>
-                            <h2 className="px-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                {t('remotesDetails.sidebarLocal')}
-                            </h2>
-                            <div className="space-y-1">
-                                {filteredDisks.map((disk) => {
-                                    const { icon: DiskIcon, className: iconColor } =
-                                        getDiskIcon(disk)
-                                    return (
-                                        <NavLink
-                                            key={disk}
-                                            to={buildLocalPathHref(disk, '')}
-                                            className={() =>
-                                                cn(
-                                                    'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                                                    isLocalMode && diskPath === disk
-                                                        ? 'bg-muted text-foreground'
-                                                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
-                                                )
-                                            }
-                                        >
-                                            <DiskIcon
-                                                className={cn('size-4 shrink-0', iconColor)}
-                                            />
-                                            <span className="truncate" title={disk}>
-                                                {getDiskLabel(disk)}
-                                            </span>
-                                        </NavLink>
-                                    )
-                                })}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <nav
+                        aria-label={t('remotesDetails.chooseLocationTitle')}
+                        className="space-y-4 p-3"
+                    >
+                        {filteredDisks.length > 0 && (
+                            <div>
+                                <h2 className="px-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                    {t('remotesDetails.sidebarLocal')}
+                                </h2>
+                                <div className="space-y-1">
+                                    {filteredDisks.map((disk) => {
+                                        const { icon: DiskIcon, className: iconColor } =
+                                            getDiskIcon(disk)
+                                        return (
+                                            <NavLink
+                                                key={disk}
+                                                to={buildLocalPathHref(disk, '')}
+                                                onClick={() => setMobileLocationsOpen(false)}
+                                                className={() =>
+                                                    cn(
+                                                        'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                                                        isLocalMode && diskPath === disk
+                                                            ? 'bg-muted text-foreground'
+                                                            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                                                    )
+                                                }
+                                            >
+                                                <DiskIcon
+                                                    className={cn('size-4 shrink-0', iconColor)}
+                                                />
+                                                <span className="truncate" title={disk}>
+                                                    {getDiskLabel(disk)}
+                                                </span>
+                                            </NavLink>
+                                        )
+                                    })}
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {(remotesListQuery.isPending ||
-                        remotesListQuery.isError ||
-                        sortedRemotes.length === 0 ||
-                        filteredRemotes.length > 0) && (
-                        <div>
-                            <h2 className="px-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                                {t('remotesDetails.sidebarRemotes')}
-                            </h2>
-                            <div className="space-y-1">
-                                {remotesListQuery.isPending ? (
-                                    <div className="flex justify-center py-6">
-                                        <Spinner className="size-5" />
-                                    </div>
-                                ) : remotesListQuery.isError ? (
-                                    <p className="px-3 py-2 text-sm text-destructive">
-                                        {t('remotesDetails.failedToLoadRemotes')}
-                                    </p>
-                                ) : sortedRemotes.length === 0 ? (
-                                    <p className="px-3 py-2 text-sm text-muted-foreground">
-                                        {t('remotesDetails.noRemotes')}
-                                    </p>
-                                ) : (
-                                    filteredRemotes.map((name) => (
-                                        <NavLink
-                                            key={name}
-                                            to={buildRemotePathHref(name, '')}
-                                            className={({ isActive }) =>
-                                                cn(
-                                                    'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                                                    isActive && !isLocalMode
-                                                        ? 'bg-muted text-foreground'
-                                                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
-                                                )
-                                            }
-                                        >
-                                            <CloudIcon className="size-4 shrink-0" />
-                                            <span className="truncate">{name}</span>
-                                        </NavLink>
-                                    ))
-                                )}
+                        {(remotesListQuery.isPending ||
+                            remotesListQuery.isError ||
+                            sortedRemotes.length === 0 ||
+                            filteredRemotes.length > 0) && (
+                            <div>
+                                <h2 className="px-1 pb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                                    {t('remotesDetails.sidebarRemotes')}
+                                </h2>
+                                <div className="space-y-1">
+                                    {remotesListQuery.isPending ? (
+                                        <div className="flex justify-center py-6">
+                                            <Spinner className="size-5" />
+                                        </div>
+                                    ) : remotesListQuery.isError ? (
+                                        <p className="px-3 py-2 text-sm text-destructive">
+                                            {t('remotesDetails.failedToLoadRemotes')}
+                                        </p>
+                                    ) : sortedRemotes.length === 0 ? (
+                                        <p className="px-3 py-2 text-sm text-muted-foreground">
+                                            {t('remotesDetails.noRemotes')}
+                                        </p>
+                                    ) : (
+                                        filteredRemotes.map((name) => (
+                                            <NavLink
+                                                key={name}
+                                                to={buildRemotePathHref(name, '')}
+                                                onClick={() => setMobileLocationsOpen(false)}
+                                                className={({ isActive }) =>
+                                                    cn(
+                                                        'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                                                        isActive && !isLocalMode
+                                                            ? 'bg-muted text-foreground'
+                                                            : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                                                    )
+                                                }
+                                            >
+                                                <CloudIcon className="size-4 shrink-0" />
+                                                <span className="truncate">{name}</span>
+                                            </NavLink>
+                                        ))
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    )}
-                </nav>
+                        )}
+                    </nav>
 
-                <div className="border-t p-4">
-                    {isTransferring ? (
-                        <TransferCard
-                            sources={transferSources}
-                            isPending={transferMutation.isPending}
-                            onRemove={handleRemoveFromTransfer}
-                            onCancel={handleTransferCancel}
-                            onExecute={handleTransferExecute}
-                        />
-                    ) : (isLocalMode ? !!diskPath : !!remoteName) ? (
-                        usageQuery.isPending ? (
-                            <Card size="sm">
-                                <CardContent className="flex justify-center py-2">
-                                    <Spinner className="size-4" />
-                                </CardContent>
-                            </Card>
-                        ) : usage ? (
-                            <Card size="sm" className="gap-3">
-                                <CardHeader className="pb-0">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <CardTitle className="text-sm">
-                                            {t('remotesDetails.storageTitle')}
-                                        </CardTitle>
-                                        {usage.percentLabel ? (
-                                            <span className="text-xs text-muted-foreground">
-                                                {usage.percentLabel}
-                                            </span>
-                                        ) : null}
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="space-y-2">
-                                    <Progress value={usage.barPercent ?? 50} />
-                                    <p className="text-xs text-muted-foreground">
-                                        {usage.totalLabel
-                                            ? t('remotesDetails.storageUsedOf', {
-                                                  used: usage.usedLabel,
-                                                  total: usage.totalLabel,
-                                              })
-                                            : t('remotesDetails.storageUsed', {
-                                                  used: usage.usedLabel,
-                                              })}
-                                    </p>
-                                </CardContent>
-                            </Card>
+                    <div className="border-t p-4">
+                        {isTransferring ? (
+                            <TransferCard
+                                sources={transferSources}
+                                isPending={transferMutation.isPending}
+                                onRemove={handleRemoveFromTransfer}
+                                onCancel={handleTransferCancel}
+                                onExecute={handleTransferExecute}
+                            />
+                        ) : (isLocalMode ? !!diskPath : !!remoteName) ? (
+                            usageQuery.isPending ? (
+                                <Card size="sm">
+                                    <CardContent className="flex justify-center py-2">
+                                        <Spinner className="size-4" />
+                                    </CardContent>
+                                </Card>
+                            ) : usage ? (
+                                <Card size="sm" className="gap-3">
+                                    <CardHeader className="pb-0">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <CardTitle className="text-sm">
+                                                {t('remotesDetails.storageTitle')}
+                                            </CardTitle>
+                                            {usage.percentLabel ? (
+                                                <span className="text-xs text-muted-foreground">
+                                                    {usage.percentLabel}
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent className="space-y-2">
+                                        <Progress value={usage.barPercent ?? 50} />
+                                        <p className="text-xs text-muted-foreground">
+                                            {usage.totalLabel
+                                                ? t('remotesDetails.storageUsedOf', {
+                                                      used: usage.usedLabel,
+                                                      total: usage.totalLabel,
+                                                  })
+                                                : t('remotesDetails.storageUsed', {
+                                                      used: usage.usedLabel,
+                                                  })}
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            ) : (
+                                <Card size="sm">
+                                    <CardContent>
+                                        <p className="text-xs text-muted-foreground">
+                                            {t('remotesDetails.storageUnavailable')}
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            )
                         ) : (
                             <Card size="sm">
                                 <CardContent>
                                     <p className="text-xs text-muted-foreground">
-                                        {t('remotesDetails.storageUnavailable')}
+                                        {t('remotesDetails.selectRemoteStorage')}
                                     </p>
                                 </CardContent>
                             </Card>
-                        )
-                    ) : (
-                        <Card size="sm">
-                            <CardContent>
-                                <p className="text-xs text-muted-foreground">
-                                    {t('remotesDetails.selectRemoteStorage')}
-                                </p>
-                            </CardContent>
-                        </Card>
-                    )}
+                        )}
+                    </div>
                 </div>
                 <button
                     type="button"
                     aria-label="Toggle sidebar width"
-                    className="absolute top-0 right-0 h-full w-1.5 cursor-pointer border-0 bg-transparent transition-colors hover:bg-ring/50"
+                    className="absolute top-0 right-0 hidden h-full w-1.5 cursor-pointer lg:block border-0 bg-transparent transition-colors hover:bg-ring/50"
                     onClick={() => setSidebarCompact((prev) => !prev)}
                 />
             </aside>
 
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div
+                className={cn(
+                    'min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:flex',
+                    showMobileLocations ? 'hidden' : 'flex'
+                )}
+            >
                 {remoteNotFound ? (
                     <div className="border-b px-6 py-4">
                         <p className="text-2xl font-semibold tracking-tight">
@@ -1318,7 +1356,7 @@ export function RemotesDetailsPage() {
                         </p>
                     </div>
                 ) : canBrowse ? (
-                    <div className="sticky top-0 z-10 border-b bg-background px-6 py-4 space-y-3">
+                    <div className="shrink-0 space-y-2 border-b bg-background px-3 py-2 lg:sticky lg:top-0 lg:z-10 lg:space-y-3 lg:px-6 lg:py-4">
                         <Breadcrumb>
                             <BreadcrumbList>
                                 <BreadcrumbItem>
@@ -1408,7 +1446,7 @@ export function RemotesDetailsPage() {
                     </div>
                 ) : null}
 
-                <PageContent>
+                <PageContent className="px-3 lg:px-6">
                     {remoteNotFound ? (
                         <Empty className="mt-6 rounded-xl border">
                             <EmptyHeader>
@@ -1470,7 +1508,7 @@ export function RemotesDetailsPage() {
                             </Alert>
                         </div>
                     ) : (
-                        <div className="mt-6">
+                        <div className="mt-2 lg:mt-6">
                             <div className="overflow-hidden rounded-xl border">
                                 <Table className="table-fixed">
                                     <TableHeader className="bg-muted/40">
@@ -1487,16 +1525,16 @@ export function RemotesDetailsPage() {
                                                 label={t('remotesDetails.size')}
                                                 sort={sort}
                                                 onSort={handleSort}
-                                                className="w-24 px-4 font-semibold text-muted-foreground uppercase"
+                                                className="hidden w-24 px-4 lg:table-cell font-semibold text-muted-foreground uppercase"
                                             />
                                             <SortableTableHead
                                                 column="modTime"
                                                 label={t('remotesDetails.modified')}
                                                 sort={sort}
                                                 onSort={handleSort}
-                                                className="w-36 px-4 font-semibold text-muted-foreground uppercase"
+                                                className="hidden w-36 px-4 lg:table-cell font-semibold text-muted-foreground uppercase"
                                             />
-                                            <TableHead className="w-40 px-4 text-right font-semibold text-muted-foreground uppercase">
+                                            <TableHead className="w-32 px-1 text-right lg:w-40 lg:px-4 font-semibold text-muted-foreground uppercase">
                                                 {t('common.actions')}
                                             </TableHead>
                                         </TableRow>
@@ -1589,16 +1627,16 @@ export function RemotesDetailsPage() {
                                                             )}
                                                         </TableCell>
 
-                                                        <TableCell className="px-4 py-3 font-medium text-muted-foreground">
+                                                        <TableCell className="hidden px-4 py-3 font-medium text-muted-foreground lg:table-cell">
                                                             {item.IsDir
                                                                 ? '--'
                                                                 : formatBytes(item.Size)}
                                                         </TableCell>
-                                                        <TableCell className="px-4 py-3 font-medium text-muted-foreground">
+                                                        <TableCell className="hidden px-4 py-3 font-medium text-muted-foreground lg:table-cell">
                                                             {formatModTime(item.ModTime)}
                                                         </TableCell>
 
-                                                        <TableCell className="px-4 py-3">
+                                                        <TableCell className="px-1 py-3 lg:px-4">
                                                             {isTransferring ? (
                                                                 <div className="flex justify-end">
                                                                     {isInTransfer ? (
@@ -1640,7 +1678,7 @@ export function RemotesDetailsPage() {
                                                                     )}
                                                                 </div>
                                                             ) : (
-                                                                <div className="flex justify-end gap-1 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100">
+                                                                <div className="flex justify-end gap-1 transition-opacity pointer-fine:lg:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100">
                                                                     <div className="hidden sm:block">
                                                                         <Tooltip>
                                                                             <TooltipTrigger
